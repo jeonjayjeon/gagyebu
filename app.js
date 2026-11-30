@@ -841,6 +841,7 @@ const REG_SPECIAL = [
   [t => /구글페이먼트/.test(t.title) && Number(t.amount) === 4990, { name: 'Google Play 앱 구독', group: '구독·멤버십', icon: '🟢', domain: 'play.google.com', note: '앱 이름 확인 필요' }],
   [t => /^apple$/i.test(t.title.trim()) && Number(t.amount) === 1100, { name: 'iCloud+ 50GB', group: '구독·멤버십', icon: '🍎', domain: 'icloud.com', note: 'Apple 결제 · 금액으로 추정' }],
   [t => /^apple$/i.test(t.title.trim()) && Number(t.amount) === 2900, { name: 'Apple 구독', group: '구독·멤버십', icon: '🍎', domain: 'apple.com', note: '앱 이름 확인 필요' }],
+  [t => /^apple$/i.test(t.title.trim()) && Number(t.amount) === 105160, { name: 'Plaud 1년권', group: '작업 도구', icon: '🎙️', domain: 'plaud.ai', yearly: true, note: 'App Store 연간 결제 · 다음 갱신 2027년 11월 11일' }],
   [t => /유현선/.test(t.title), { name: '성당 전례단 회비', group: '회비', icon: '⛪' }],
   [t => /에이치에스피개발/.test(t.title), { name: '주차 월정기권', group: '주차·차량', icon: '🅿️', note: '에이치에스피개발' }]
 ];

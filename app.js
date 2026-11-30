@@ -194,8 +194,8 @@ function uniOf(title) {
   let name = m[1].replace(/^(학교법인|국립|사립)/, '') + '대학교';
   return UNI_ALIAS[m[1] + '대'] || name;
 }
-/* 입금자명에 학교가 없을 때: 메모 → 알려진 입금 패턴(과기대: 'N월강의료' → 우리은행 U드림, 홍익대: 강의요원장학) */
-function uniTx(t) { return uniOf(t.title) || uniOf(t.memo) || (/강의요원/.test(t.title) ? '홍익대학교' : '') || (/^\d{1,2}월\s?강의료$/.test(String(t.title).trim()) && /U드림/.test(t.method || '') ? '서울과학기술대학교' : ''); }
+/* 입금자명에 학교가 없을 때: 메모 → 알려진 입금 패턴(과기대: 'N월강의료' → 우리은행 U드림, 홍익대: 강의요원장학, 수원대: IBK 급여통장 '급여') */
+function uniTx(t) { return uniOf(t.title) || uniOf(t.memo) || (/강의요원/.test(t.title) ? '홍익대학교' : '') || (/^(\d{1,2}월)?\s?급여/.test(String(t.title).trim()) && /IBK/.test(t.method || '') ? '수원대학교' : '') || (/^\d{1,2}월\s?강의료$/.test(String(t.title).trim()) && /U드림/.test(t.method || '') ? '서울과학기술대학교' : ''); }
 const isLectureIncome = t => t.type === '수입' && t.book !== '사업' && (!!uniTx(t) || /강의|강사|교원|시간강사|겸임/.test(t.title + ' ' + (t.memo || '')));
 const isProjectIncome = t => t.type === '수입' && t.book === '사업';
 function clientOf(t) { return String(t.title || '').replace(/\(주\)|㈜|주식회사|유한회사/g, '').trim() || '거래처 미기재'; }

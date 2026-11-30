@@ -165,7 +165,7 @@ textarea.input{height:120px;padding:12px 14px;resize:vertical;line-height:1.5}
 
 /* 하단 탭 */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs-in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--tab-h);align-items:center}
+.tabs-in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--tab-h);align-items:center}
 .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--sub)}
 .tab svg{width:24px;height:24px}
 .tab[aria-current="page"]{color:var(--ink)}
@@ -344,6 +344,16 @@ textarea.input{height:120px;padding:12px 14px;resize:vertical;line-height:1.5}
 .bi{margin-top:6px}.bi-month{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--sub);margin:14px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.bi-month:first-child{margin-top:4px}
 .bi-row{display:flex;align-items:center;gap:12px;padding:8px 0}.bi-row .ico{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:17px;flex:none}
 .bi-date{width:30px;flex:none;display:flex;flex-direction:column;align-items:center;line-height:1.1}.bi-date b{font-size:17px;font-weight:800;color:var(--ink)}.bi-date em{font-style:normal;font-size:10.5px;color:var(--sub)}
+.pay-kv{display:flex;gap:16px;margin-top:8px;font-size:13px;color:var(--sub)}.pay-kv b{margin-left:4px;color:var(--ink)}.pay-kv b.plus{color:var(--blue)}
+.pay-cal .cal-cell.got{background:var(--blue-soft)}.pay-cal .cal-cell.got .cal-amt{color:var(--blue)}
+.pay-cal .cal-cell.exp{background:none;outline:1.5px dashed rgba(49,130,246,.45);outline-offset:-3px}.pay-cal .cal-cell.exp .cal-amt{color:var(--sub)}
+.cal-ic{font-size:13px;line-height:1}
+.pay-dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin:0 3px 0 8px;vertical-align:0}.pay-dot.got{background:var(--blue)}.pay-dot.exp{border:1.5px dashed var(--blue)}
+.pay-row{padding:10px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.pay-row:last-child{border-bottom:0}.pay-row.off{opacity:.55}
+.pay-top{display:flex;align-items:center;gap:12px}.pay-top .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none}
+.pay-tag{flex:none;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface2);color:var(--ink2)}.pay-tag.ok{background:rgba(0,166,97,.12);color:#00A661}.pay-tag.late{background:rgba(240,68,82,.12);color:var(--red)}.pay-tag.off{color:var(--sub)}
+.pay-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 0 50px;align-items:end}.ps{display:flex;flex-direction:column;align-items:center;gap:3px}.ps i{display:block;width:100%;max-width:26px;border-radius:4px}.ps em{font-style:normal;font-size:10px;color:var(--sub)}
+.dday.late{background:rgba(240,68,82,.12);color:var(--red)}
 .span-seg{display:inline-flex;background:var(--surface2);border-radius:12px;padding:3px;gap:2px;margin-bottom:12px}
 .span-seg button{all:unset;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink3,#8B95A1);padding:6px 12px;border-radius:9px}
 .span-seg button[aria-pressed="true"]{background:var(--surface,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -377,6 +387,6 @@ main>.span-seg{margin:4px 0 10px}
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>실행 취소</button></div>
 <input type="file" id="fileIn" accept=".csv,.xlsx,.xls,text/csv" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

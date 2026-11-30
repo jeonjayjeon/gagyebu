@@ -482,6 +482,7 @@ const ICON = {
   l: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
   r: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   x: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  pay: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="6" width="20" height="13" rx="3" opacity=".55"/><circle cx="12" cy="12.5" r="3"/><rect x="5" y="3" width="14" height="2" rx="1" opacity=".4"/></svg>',
   sub: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9h-2.2A6.8 6.8 0 1 1 12 5.2V3z" opacity=".55"/><path d="M12 1v6l4-3-4-3z"/><rect x="8" y="10" width="8" height="6" rx="1.5"/></svg>',
   up: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--sub)" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
@@ -516,13 +517,13 @@ function render() {
   if (!S.data) S.data = { txs: [], categories: DEFAULT_CATS, methods: DEFAULT_METHODS, settings: { '개인 월예산': 2000000, '사업 월예산': 300000, '월 시작일': 1 } };
   const tab = S.ui.tab;
   if (tab === 'stats') S.ui.tab = 'home';
-  const body = tab === 'list' ? viewList() : tab === 'subs' ? viewRegular() : tab === 'settings' ? viewSettings() : viewHome();
-  const showMonth = tab !== 'settings' && tab !== 'subs';
+  const body = tab === 'list' ? viewList() : tab === 'subs' ? viewRegular() : tab === 'pay' ? viewPay() : tab === 'settings' ? viewSettings() : viewHome();
+  const showMonth = tab !== 'settings' && tab !== 'subs' && tab !== 'pay';
   root.innerHTML = `
   <div class="app">
     <header class="top">
       <div class="top-row">
-        ${showMonth ? `<div class="month"><button data-act="prev" aria-label="이전 달">${ICON.l}</button><span class="num">${monthTitle()}</span><button data-act="next" aria-label="다음 달" ${S.ym >= today().slice(0, 7) ? 'disabled style="opacity:.25"' : ''}>${ICON.r}</button></div>` : `<div class="month"><span style="text-align:left">${tab === 'subs' ? '정기결제' : '설정'}</span></div>`}
+        ${showMonth ? `<div class="month"><button data-act="prev" aria-label="이전 달">${ICON.l}</button><span class="num">${monthTitle()}</span><button data-act="next" aria-label="다음 달" ${S.ym >= today().slice(0, 7) ? 'disabled style="opacity:.25"' : ''}>${ICON.r}</button></div>` : `<div class="month"><span style="text-align:left">${tab === 'subs' ? '정기결제' : tab === 'pay' ? '들어오는 돈' : '설정'}</span></div>`}
         <button class="upload-btn" data-act="file" aria-label="엑셀 올리기">${ICON.up}<span>엑셀 올리기</span></button>
       </div>
       <div class="sync" id="sync"></div>
@@ -530,7 +531,7 @@ function render() {
     <main>${body}</main>
   </div>
   <nav class="tabs" aria-label="메뉴"><div class="tabs-in">
-    ${tabBtn('home', '홈', ICON.home)}${tabBtn('list', '내역', ICON.list)}${tabBtn('subs', '정기결제', ICON.sub)}${tabBtn('settings', '설정', ICON.set)}
+    ${tabBtn('home', '홈', ICON.home)}${tabBtn('list', '내역', ICON.list)}${tabBtn('pay', '월급', ICON.pay)}${tabBtn('subs', '정기결제', ICON.sub)}${tabBtn('settings', '설정', ICON.set)}
   </div></nav>`;
   renderSync();
   bindMain();
@@ -1019,6 +1020,89 @@ function viewRegular() {
     </section>
     ${off.length ? `<section class="card"><details class="grp"><summary><span class="ico" style="background:#8B95A11F">💤</span><span class="row-main"><span class="row-title">최근 결제가 없는 항목</span><span class="row-sub">${off.length}건 · 해지했거나 결제수단이 바뀐 것으로 보여요</span></span></summary>
       ${off.map(p => item(p, '마지막 결제 ' + Number(p.last.slice(5, 7)) + '월 ' + Number(p.last.slice(8)) + '일')).join('')}</details></section>` : ''}`;
+}
+
+/* ───────────────────────── 월급(정기 입금) ─────────────────────────
+   30만원 이상 입금을 입금처별로 묶어 보통 입금일·금액·다음 예정일을 보여줌 */
+function payWho(t) {
+  if (isLectureIncome(t) && uniTx(t)) return uniTx(t);
+  if (/^급여/.test(t.title.trim())) return '급여 (입금처 미확인)';
+  if (isProjectIncome(t)) return clientOf(t);
+  return t.title.replace(/\(주\)|㈜|주식회사/g, '').trim();
+}
+function paySources() {
+  const t0 = today(), from = addMonth(t0.slice(0, 7), -12);
+  const inc = txs().filter(t => t.type === '수입' && Number(t.amount) >= 300000 && t.date.slice(0, 7) >= from);
+  const g = {}; inc.forEach(t => (g[payWho(t)] = g[payWho(t)] || []).push(t));
+  const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : 0; };
+  const reg = [], once = [];
+  Object.entries(g).forEach(([name, list]) => {
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    const months = new Set(list.map(t => t.date.slice(0, 7)));
+    if (months.size < 2) { once.push(...list.map(t => ({ name, t }))); return; }
+    const recent = list.slice(-3).map(t => Number(t.amount));
+    const day = med(list.map(t => Number(t.date.slice(8))));
+    const last = list[list.length - 1].date;
+    const gap = (new Date(t0) - new Date(last)) / 864e5;
+    const kind = isLectureIncome(list[0]) ? 'lect' : isProjectIncome(list[0]) ? 'proj' : 'etc';
+    const ym = t0.slice(0, 7), gotThis = list.some(t => t.date.slice(0, 7) === ym);
+    const active = gap <= 45;
+    const nextYm = gotThis ? addMonth(ym, 1) : ym;
+    const dim = new Date(Number(nextYm.slice(0, 4)), Number(nextYm.slice(5)), 0).getDate();
+    const next = nextYm + '-' + String(Math.min(day, dim)).padStart(2, '0');
+    reg.push({ name, list, day, avg: Math.round(med(recent)), last, active, gotThis, next, late: active && !gotThis && next < t0, kind, months: [...months] });
+  });
+  reg.sort((a, b) => (b.active - a.active) || a.day - b.day);
+  return { reg, once: once.sort((a, b) => b.t.date.localeCompare(a.t.date)) };
+}
+function viewPay() {
+  const { reg, once } = paySources();
+  const t0 = today(), ym = t0.slice(0, 7);
+  const act = reg.filter(r => r.active);
+  const K = { lect: ['#3182F6', '🎓'], proj: ['#8B5CF6', '🎨'], etc: ['#00A661', '💼'] };
+  const monthly = act.reduce((a, r) => a + r.avg, 0);
+  const gotSum = txs().filter(t => t.type === '수입' && t.date.slice(0, 7) === ym && Number(t.amount) >= 300000).reduce((a, t) => a + Number(t.amount), 0);
+  const expLeft = act.filter(r => !r.gotThis).reduce((a, r) => a + r.avg, 0);
+  // 달력: 받은 날(실제) + 예정일
+  const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+  const byDay = {};
+  txs().filter(t => t.type === '수입' && t.date.slice(0, 7) === ym && Number(t.amount) >= 300000).forEach(t => { const d = Number(t.date.slice(8)); (byDay[d] = byDay[d] || { got: 0, exp: 0, ic: [] }).got += Number(t.amount); byDay[d].ic.push((K[reg.find(r => r.name === payWho(t))?.kind || 'etc'] || K.etc)[1]); });
+  act.filter(r => !r.gotThis).forEach(r => { const d = Math.min(r.day, days); (byDay[d] = byDay[d] || { got: 0, exp: 0, ic: [] }).exp += r.avg; byDay[d].ic.push(K[r.kind][1]); });
+  let cells = '';
+  for (let i = 0; i < first; i++) cells += '<span class="cal-cell empty"></span>';
+  for (let d = 1; d <= days; d++) {
+    const o = byDay[d], ds = ym + '-' + String(d).padStart(2, '0');
+    cells += `<span class="cal-cell ${o ? (o.got ? 'has got' : 'has exp') : ''} ${ds === t0 ? 'today' : ''}"><span class="cal-d">${d}</span>${o ? `<span class="cal-ic">${o.ic.slice(0, 2).join('')}</span><span class="cal-amt num">${o.got ? '+' + shortWon(o.got) : shortWon(o.exp)}</span>` : ''}</span>`;
+  }
+  // 최근 6개월 입금 막대
+  const m6 = [5, 4, 3, 2, 1, 0].map(i => addMonth(ym, -i));
+  const row = r => {
+    const [c, ic] = K[r.kind];
+    const per = m6.map(mm => r.list.filter(t => t.date.slice(0, 7) === mm).reduce((a, t) => a + Number(t.amount), 0));
+    const mx = Math.max(...per, 1);
+    const dd = Math.round((new Date(r.next) - new Date(t0)) / 864e5);
+    const status = !r.active ? `<span class="pay-tag off">쉬는 중</span>` : r.gotThis ? `<span class="pay-tag ok">이번 달 받음</span>` : r.late ? `<span class="pay-tag late">아직 안 들어옴</span>` : `<span class="pay-tag">D-${dd}</span>`;
+    return `<div class="pay-row ${r.active ? '' : 'off'}">
+      <div class="pay-top"><span class="ico" style="background:${c}1F">${ic}</span>
+        <span class="row-main"><span class="row-title">${esc(r.name)}</span><span class="row-sub">매달 ${r.day}일쯤 · 보통 ${shortWon(r.avg)}</span></span>${status}</div>
+      <div class="pay-strip">${per.map((v, i) => `<span class="ps"><i style="height:${v ? Math.max(4, Math.round(v / mx * 26)) : 2}px;background:${v ? c : 'var(--faint)'}"></i><em>${Number(m6[i].slice(5))}</em></span>`).join('')}</div>
+    </div>`;
+  };
+  const upcoming = act.filter(r => !r.gotThis || r.next.slice(0, 7) > ym).map(r => ({ r, dd: Math.round((new Date(r.next) - new Date(t0)) / 864e5) })).sort((a, b) => a.r.next.localeCompare(b.r.next));
+  return `<section class="card reg-hero">
+      <div class="hero-label">매달 들어오는 돈 (보통)</div>
+      <div class="hero-amt num">${won(monthly)}<small>원</small></div>
+      <div class="pay-kv"><span>이번 달 받음 <b class="num plus">+${shortWon(gotSum)}</b></span><span>더 들어올 예정 <b class="num">${shortWon(expLeft)}</b></span></div>
+    </section>
+    <section class="card">
+      <div class="cal-head"><span></span><div><b>${m}월 입금</b><span class="num"><i class="pay-dot got"></i>받음 <i class="pay-dot exp"></i>예정</span></div><span></span></div>
+      <div class="cal-week">${['일', '월', '화', '수', '목', '금', '토'].map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="cal-grid pay-cal">${cells}</div>
+    </section>
+    ${upcoming.length ? `<section class="card"><h2>다음 입금</h2>${upcoming.map(({ r, dd }) => `<div class="up-row"><span class="dday ${r.late ? 'late' : dd <= 3 ? 'soon' : ''}">${r.late ? '지남' : dd === 0 ? '오늘' : 'D-' + dd}</span><div class="reg-item"><span class="ico" style="background:${K[r.kind][0]}1F">${K[r.kind][1]}</span><span class="row-main"><span class="row-title">${esc(r.name)}</span><span class="row-sub">${Number(r.next.slice(5, 7))}월 ${Number(r.next.slice(8))}일쯤</span></span><span class="row-amt num plus">+${shortWon(r.avg)}</span></div></div>`).join('')}</section>` : ''}
+    <section class="card"><h2>입금처별 주기 <em class="h2-sub">최근 6개월</em></h2>${reg.map(row).join('') || '<p class="help">두 달 이상 반복된 입금이 아직 없어요.</p>'}</section>
+    ${once.length ? `<section class="card"><details class="grp"><summary><span class="ico" style="background:#8B95A11F">✨</span><span class="row-main"><span class="row-title">비정기 큰 입금</span><span class="row-sub">${once.length}건 · 최근 1년</span></span></summary>
+      ${once.slice(0, 12).map(({ name, t }) => `<div class="reg-item"><span class="ico" style="background:#8B95A11F">💰</span><span class="row-main"><span class="row-title">${esc(name)}</span><span class="row-sub">${t.date.slice(2).replace(/-/g, '.')}</span></span><span class="row-amt num plus">+${shortWon(Number(t.amount))}</span></div>`).join('')}</details></section>` : ''}`;
 }
 
 /* 설정 */

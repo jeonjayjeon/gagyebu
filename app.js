@@ -515,6 +515,7 @@ function render() {
   const root = $('#root');
   if (!S.cfg) { root.innerHTML = viewOnboard(); bindOnboard(); return; }
   if (!S.data) S.data = { txs: [], categories: DEFAULT_CATS, methods: DEFAULT_METHODS, settings: { '개인 월예산': 2000000, '사업 월예산': 300000, '월 시작일': 1 } };
+  if (!S._ymInit && S.data && S.data.txs && S.data.txs.length) { S._ymInit = true; if (S.ym === today().slice(0, 7) && !inMonth(S.data.txs, S.ym).length) { const last = S.data.txs.map(t => t.date).sort().pop(); if (last) S.ym = last.slice(0, 7); } }
   const tab = S.ui.tab;
   if (tab === 'stats') S.ui.tab = 'home';
   const body = tab === 'list' ? viewList() : tab === 'subs' ? viewRegular() : tab === 'pay' ? viewPay() : tab === 'settings' ? viewSettings() : viewHome();
@@ -644,6 +645,61 @@ function viewWeekday() {
   const L = ['월', '화', '수', '목', '금', '토', '일'];
   return `<section class="card"><h2>요일별 평균 <em class="h2-sub">최근 12주 · 정기결제 제외</em></h2><div class="bars2 wk">${avg.map((v, i) => `<div class="bcol ${i === top ? 'now' : ''}"><span class="bwrap"><span class="bval num">${v >= 1000 ? shortWon(v) : ''}</span><i style="height:${Math.max(2, Math.round(v / mx * 80))}px"></i></span><span class="blab">${L[i]}</span></div>`).join('')}</div></section>`;
 }
+/* 홈 히어로: 이번 달 누적 지출 곡선 + 예산 페이스 + 월말 예상 */
+function heroMonth(all, exp, inc, budget, isNow, prevSame, diff) {
+  const [y, m] = S.ym.split('-').map(Number), days = new Date(y, m, 0).getDate();
+  const dayN = isNow ? Number(today().slice(8)) : days;
+  const daily = Array(days + 1).fill(0);
+  all.forEach(t => { if (t.type === '지출') daily[Number(t.date.slice(8))] += Number(t.amount); });
+  const cum = []; let c = 0; for (let d = 1; d <= days; d++) { c += daily[d]; cum.push(c); }
+  // 지난달 누적(비교선)
+  const pym = addMonth(S.ym, -1), pdays = new Date(Number(pym.slice(0, 4)), Number(pym.slice(5)), 0).getDate();
+  const pd = Array(pdays + 1).fill(0); inMonth(txs(), pym).forEach(t => { if (t.type === '지출') pd[Number(t.date.slice(8))] += Number(t.amount); });
+  const pcum = []; c = 0; for (let d = 1; d <= days; d++) { c += pd[Math.min(d, pdays)] * (d <= pdays ? 1 : 0); pcum.push(c); }
+  // 월말 예상: 정기결제 남은 것 + 변동 지출 속도
+  const reg = regIdSet(), act = regulars().plans.filter(p => p.active);
+  const regSum = all.filter(t => t.type === '지출' && reg.has(t.id)).reduce((a, t) => a + Number(t.amount), 0);
+  let proj = exp;
+  if (isNow && dayN >= 3) {
+    const regLeft = act.filter(p => !paidIn(p, S.ym) && (!p.yearly || p.month === S.ym.slice(5)) && Number(dueDate(p, S.ym).slice(8)) > dayN).reduce((a, p) => a + p.amount, 0);
+    proj = Math.round(exp + regLeft + (exp - regSum) / dayN * (days - dayN));
+  }
+  const top = Math.max(budget || 0, proj, exp, pcum[days - 1] || 0, 1) * 1.08;
+  const W = 320, H = 132, X = d => (d - 1) / (days - 1) * W, Y = v => H - v / top * H;
+  const shown = cum.slice(0, dayN);
+  const line = shown.map((v, i) => `${X(i + 1).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const area = shown.length ? `M0,${H} L${line.replace(/ /g, ' L')} L${X(dayN).toFixed(1)},${H} Z` : '';
+  const pline = pcum.map((v, i) => `${X(i + 1).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const by = budget ? Y(budget) : null;
+  const over = budget && proj > budget, endY = Y(proj);
+  const net = inc - exp;
+  const pctB = budget ? Math.round(exp / budget * 100) : 0;
+  const ticks = [1, 10, 20, days];
+  return `<section class="card hero3">
+    <div class="h3-top"><span class="h3-label">${isNow ? `${m}월 · ${dayN}일째` : `${y !== new Date().getFullYear() ? y + '년 ' : ''}${m}월 결산`}</span>${budget ? `<span class="h3-budget ${exp > budget ? 'over' : ''}">예산 ${pctB}%</span>` : ''}</div>
+    <div class="h3-amt num">${won(exp)}<small>원</small></div>
+    ${prevSame ? `<div class="h3-cmp"><b class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '+' : '−'}${shortWon(Math.abs(diff))}</b> 지난달${isNow ? ' 같은 날' : ''}보다</div>` : '<div class="h3-cmp">&nbsp;</div>'}
+    <div class="h3-chart" role="img" aria-label="일별 누적 지출 그래프">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        ${by !== null ? `<line x1="0" y1="${by}" x2="${W}" y2="${by}" class="g-budget"/><line x1="0" y1="${H}" x2="${W}" y2="${by}" class="g-pace"/>` : ''}
+        <polyline points="${pline}" class="g-prev"/>
+        ${area ? `<path d="${area}" class="g-area"/>` : ''}
+        ${isNow && dayN < days && dayN >= 3 ? `<line x1="${X(dayN)}" y1="${Y(exp)}" x2="${W}" y2="${endY}" class="g-proj ${over ? 'over' : ''}"/>` : ''}
+        ${line ? `<polyline points="${line}" class="g-line"/>` : ''}
+      </svg>
+      ${shown.length ? `<i class="g-dot" style="left:${X(dayN) / W * 100}%;top:${Y(exp) / H * 100}%"></i>` : ''}
+      ${by !== null ? `<span class="g-tag g-tag-b" style="top:${by / H * 100}%">예산 ${shortWon(budget)}</span>` : ''}
+      ${isNow && dayN < days && dayN >= 3 ? `<span class="g-tag g-tag-p ${over ? 'over' : ''}" style="top:${endY / H * 100}%">월말 예상 ${shortWon(proj)}</span>` : ''}
+    </div>
+    <div class="h3-x">${ticks.map(d => `<span style="left:${X(d) / W * 100}%">${d}일</span>`).join('')}</div>
+    <div class="h3-legend"><span><i class="lg-now"></i>이번 달</span><span><i class="lg-prev"></i>지난달</span>${budget ? `<span><i class="lg-pace"></i>예산 속도</span>` : ''}</div>
+    <div class="h3-stats">
+      <button data-tab="pay"><span>들어온 돈</span><b class="num plus">+${shortWon(inc)}</b></button>
+      <button data-tab="subs"><span>고정 지출</span><b class="num">${shortWon(regSum)}<em>${exp ? Math.round(regSum / exp * 100) : 0}%</em></b></button>
+      <div><span>남은 돈</span><b class="num ${net >= 0 ? 'plus' : 'minus'}">${net >= 0 ? '+' : '−'}${shortWon(Math.abs(net))}</b></div>
+    </div>
+  </section>`;
+}
 function viewHome() {
   const all = inMonth(txs(), S.ym), s = settings();
   const isNow = isNowMonth();
@@ -655,30 +711,7 @@ function viewHome() {
   const dayN = isNow ? Number(today().slice(8)) : 31;
   const prevSame = spentUntil(addMonth(S.ym, -1), dayN);
   const diff = exp - prevSame;
-  const span = 'month';
-  const seg = '';
-  let hero;
-  if (span !== 'month') {
-    const [a, b] = spanRange(span), list = txs().filter(t => t.date >= a && t.date <= b);
-    const e = sum(list, '지출');
-    const avg = spanAvg(span), d = e - avg;
-    const items = list.filter(t => t.type === '지출').sort((x, y) => y.amount - x.amount);
-    hero = `<section class="card hero2">${seg}
-      <div class="hero-amt num">${won(e)}<small>원</small></div>
-      ${avg && e ? `<div class="hero-pill"><b class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${shortWon(Math.abs(d))}</b><span>평소 ${shortWon(avg)}</span></div>` : ''}
-      ${items.length ? `<div class="sp-items">${items.slice(0, 8).map(t => { const c = catOf(t); return `<button class="sp-item" data-span-go="${span}"><span class="ico" style="background:${c.color}1F">${c.icon}</span><b class="num">${shortWon(t.amount)}</b><em>${esc(((regOf(t) || {}).name || t.title.replace(/\(주\)|㈜|주식회사/g, '')).trim())}</em></button>`; }).join('')}</div>` : (avg ? `<div class="hero-pill"><span>평소 ${shortWon(avg)}</span></div>` : '')}
-    </section>`;
-  } else {
-    hero = `<section class="card hero2"><div class="hero-label">${isNow ? '이번 달 쓴 돈' : monthTitle() + ' 쓴 돈'}</div>
-      <div class="hero-amt num">${won(exp)}<small>원</small></div>
-      ${prevSame ? `<div class="hero-pill"><b class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'}${shortWon(Math.abs(diff))}</b><span>지난달${isNow ? ' 이맘때' : ''}</span></div>` : ''}
-      ${briefHtml(S.ym)}
-      ${budget ? `<div class="budget-line"><div class="pace"><div class="pace-fill ${exp > budget ? 'over' : ''}" style="width:${Math.min(100, pct)}%"></div></div>
-        <div class="pace-legend"><span>예산 ${pct}%</span><b class="${left < 0 ? 'over-t' : ''}">${left < 0 ? shortWon(-left) + ' 초과' : shortWon(left) + ' 남음'}</b></div></div>` : ''}
-      <div class="kv"><span>들어온 돈</span><b class="num plus">+${wonU(inc)}</b></div>
-      <div class="kv muted-row"><span>계좌간 거래</span><b class="num">${wonU(tr)}</b></div>
-    </section>`;
-  }
+  const hero = heroMonth(all, exp, inc, budget, isNow, prevSame, diff);
   // 카테고리
   const catSums = {};
   all.filter(t => t.type === '지출').forEach(t => { catSums[t.category] = (catSums[t.category] || 0) + Number(t.amount); });
@@ -690,11 +723,11 @@ function viewHome() {
   const catHtml = catArr.length ? `<div class="stack" style="margin:4px 0 14px">${catArr.slice(0, 6).map(([n, v]) => `<i style="width:${v / total * 100}%;background:${catOf({ category: n, book: '개인' }).color}"></i>`).join('')}</div>` + (showAll ? catArr : catArr.slice(0, 4)).map(([name, v]) => {
     const c = catOf({ category: name, book: '개인' });
     const hist = hist6.map(m => m[name] || 0), base = hist.slice(2, 5).reduce((a, b) => a + b, 0) / 3 * frac;
-    const dp = base ? Math.round((v - base) / base * 100) : null;
+    const dp = base && frac >= 0.25 ? Math.round((v - base) / base * 100) : null;
     return `<button class="cat-row" data-cat="${esc(name)}"><span class="ico" style="background:${c.color}1F">${c.icon}</span><span class="row-main"><span class="row-title">${esc(name)}</span><span class="row-sub">${Math.round(v / total * 100)}%${dp !== null && Math.abs(dp) >= 10 ? ` <b class="${dp > 0 ? 'up' : 'down'}">${dp > 0 ? '▲' : '▼'}${Math.abs(dp)}%</b>` : ''}</span></span>${spark(hist, c.color)}<span class="row-amt num">${wonU(v)}</span></button>`;
   }).join('') + (catArr.length > 4 ? `<button class="more-btn" data-act="catall">${showAll ? '접기' : `${catArr.length - 4}개 더 보기`}</button>` : '') : '';
   return `${hero}
-    ${catHtml ? `<section class="card"><h2>어디에 썼나요</h2>${catHtml}</section>` : (all.length ? '' : `<section class="card"><div class="empty-state"><div class="big">📄</div>이 달 내역이 없어요</div></section>`)}
+    ${catHtml ? `<section class="card"><h2>어디에 썼나요<span class="h2-val num">${catArr.length}개 분류</span></h2>${catHtml}</section>` : (all.length ? '' : `<section class="card"><div class="empty-state"><div class="big">📄</div>이 달 내역이 없어요</div></section>`)}
     ${viewPlaces()}
     ${viewStats()}
     ${viewWeekday()}

@@ -371,7 +371,7 @@ textarea.input{height:120px;padding:12px 14px;resize:vertical;line-height:1.5}
 .g-line{fill:none;stroke:var(--blue);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
 .g-proj{stroke:var(--blue);stroke-width:2;stroke-dasharray:3 4;opacity:.7}.g-proj.over{stroke:var(--red)}
 .g-dot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 22%,transparent)}
-.g-tag{position:absolute;right:0;transform:translateY(-120%);font-size:11px;font-weight:600;color:var(--sub);background:var(--surface);padding:0 0 0 6px;white-space:nowrap}
+.g-tag{position:absolute;right:0;transform:translateY(-120%);font-size:11px;font-weight:600;color:var(--sub);white-space:nowrap;pointer-events:none}.g-tag-b{left:0;right:auto}
 .g-tag-p{color:var(--blue);transform:translateY(-130%)}.g-tag-p.over{color:var(--red)}
 .h3-x{position:relative;height:18px;margin-top:6px;font-size:10.5px;color:var(--sub)}.h3-x span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.h3-x span:first-child{transform:none}.h3-x span:last-child{transform:translateX(-100%)}
 .h3-legend{display:flex;gap:14px;margin-top:6px;font-size:11.5px;color:var(--sub)}.h3-legend i{display:inline-block;width:14px;height:0;margin-right:5px;vertical-align:3px;border-top:2.5px solid var(--blue)}.h3-legend i.lg-prev{border-top:1.5px solid var(--sub);opacity:.6}.h3-legend i.lg-pace{border-top:1.5px solid var(--faint)}
@@ -414,6 +414,6 @@ main>.span-seg{margin:4px 0 10px}
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" hidden>실행 취소</button></div>
 <input type="file" id="fileIn" accept=".csv,.xlsx,.xls,text/csv" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
